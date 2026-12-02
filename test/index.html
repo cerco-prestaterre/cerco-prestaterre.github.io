@@ -416,7 +416,7 @@ let msgT=null;function msg(t,k){const m=$('msg');m.textContent=t;m.className='ms
 /* ---------- Firebase (facultatif) ---------- */
 const FB={ok:false,db:null,m:null};
 const BOSS='kzelela@gayac.mq';
-const APPV=40;try{if(/\/test\//.test(location.pathname))document.addEventListener('DOMContentLoaded',()=>{const b=document.getElementById('tBadge');if(b)b.innerHTML='<span class="tbadge">TEST</span>';});}catch(e){}(async()=>{try{const t=await fetch(location.pathname+'?nc='+Date.now(),{cache:'no-store'}).then(r=>r.text());const m=t.match(/const APPV=(\d+);/);if(m&&+m[1]>APPV&&!sessionStorage.getItem('cerco_upd'+m[1])){sessionStorage.setItem('cerco_upd'+m[1],'1');location.replace(location.pathname+'?v='+m[1]+location.hash);}}catch(e){}})();
+const APPV=41;try{if(/\/test\//.test(location.pathname))document.addEventListener('DOMContentLoaded',()=>{const b=document.getElementById('tBadge');if(b)b.innerHTML='<span class="tbadge">TEST</span>';});}catch(e){}(async()=>{try{const t=await fetch(location.pathname+'?nc='+Date.now(),{cache:'no-store'}).then(r=>r.text());const m=t.match(/const APPV=(\d+);/);if(m&&+m[1]>APPV&&!sessionStorage.getItem('cerco_upd'+m[1])){sessionStorage.setItem('cerco_upd'+m[1],'1');location.replace(location.pathname+'?v='+m[1]+location.hash);}}catch(e){}})();
 async function initFB(){
  const cfg=window.FIREBASE_CONFIG;
  if(!cfg){$('netTxt').textContent='Hors ligne';return;}
@@ -958,8 +958,8 @@ function mapSvg(B,c){const L=[];let a=1e12,b=1e12,A=-1e12,Bm=-1e12;const ex=(x,y
  const hitT=p=>{const x0=Math.min(...p.xs),x1=Math.max(...p.xs),y0=Math.min(...p.ys),y1=Math.max(...p.ys);return x1>=a&&x0<=A&&y1>=b&&y0<=Bm;};
  const isT=p=>p.n&&(treated.has(p.n)||[...treated].some(n=>n.startsWith(p.n)||p.n.startsWith(n)));let show=L.length?polys.filter(hitT):polys.filter(isT);if(!show.length&&c.geo!=='RN')show=polys;
  show.forEach(p=>{a=Math.min(a,...p.xs);A=Math.max(A,...p.xs);b=Math.min(b,...p.ys);Bm=Math.max(Bm,...p.ys);});
- /* cadrage : marge 6 %, proportions du cadre imprimé (190 x 105 mm) */
- let w=A-a,h=Bm-b;const pm=Math.max(w,h)*0.06+10;a-=pm;b-=pm;w+=2*pm;h+=2*pm;const R=190/105;if(w/h<R){const nw=h*R;a-=(nw-w)/2;w=nw;}else{const nh=w/R;b-=(nh-h)/2;h=nh;}A=a+w;Bm=b+h;
+ /* cadrage : marge 6 %, cadre imprimé de 190 mm de large, hauteur 95 à 175 mm selon la forme */
+ let w=A-a,h=Bm-b;const pm=Math.max(w,h)*0.06+10;a-=pm;b-=pm;w+=2*pm;h+=2*pm;const R=Math.min(190/95,Math.max(190/175,w/h));if(w/h<R){const nw=h*R;a-=(nw-w)/2;w=nw;}else{const nh=w/R;b-=(nh-h)/2;h=nh;}A=a+w;Bm=b+h;
  const lw=w/900,fs=w/70;let bg='',lb='';
  show.forEach(p=>{let s='',cx=0,cy=0;for(let i=0;i<p.xs.length;i++){s+=p.xs[i].toFixed(1)+','+p.ys[i].toFixed(1)+' ';cx+=p.xs[i];cy+=p.ys[i];}
   bg+='<polygon points="'+s+'" fill="'+(p.k==='rn'?(!L.length&&isT(p)?'rgba(46,160,90,.45)':'#f6dedc'):'#e3eefc')+'" stroke="'+(p.k==='rn'?'#b84a45':'#2f63b8')+'" stroke-width="'+(lw*1.4)+'"/>';
@@ -978,7 +978,7 @@ function mapSvg(B,c){const L=[];let a=1e12,b=1e12,A=-1e12,Bm=-1e12;const ex=(x,y
   '<text x="'+sx.toFixed(1)+'" y="'+(sy+fs*1.3).toFixed(1)+'" font-size="'+(fs*.9).toFixed(1)+'">Échelle ≈ 1/'+num.toLocaleString('fr-FR')+'</text>';
  const nx=A-w*0.04,ny=b+h*0.14,na=h*0.05;const north='<path d="M'+nx.toFixed(1)+' '+(ny-na).toFixed(1)+'L'+(nx+na*.35).toFixed(1)+' '+(ny+na*.4).toFixed(1)+'L'+nx.toFixed(1)+' '+(ny+na*.15).toFixed(1)+'L'+(nx-na*.35).toFixed(1)+' '+(ny+na*.4).toFixed(1)+'Z" fill="#111"/><text x="'+nx.toFixed(1)+'" y="'+(ny-na*1.15).toFixed(1)+'" font-size="'+fs.toFixed(1)+'" text-anchor="middle" font-weight="700">N</text>';
  const haP=show.filter(p=>p.k==='cl').length?' · parcelles du client en bleu':'';
- return '<div style="margin-top:6px;page-break-inside:avoid"><div style="font-weight:700;font-size:10px;margin-bottom:2px">'+(L.length?'Carte du traitement — trait foncé : tracé GPS du tracteur · bande verte : zone pulvérisée (canon '+(L[0].W)+' m'+(L[0].sd==='2'?' de chaque côté':L[0].sd==='G'?' à gauche':' à droite')+')'+(anyF?' · bande orange : fermeture de parcelle (non comptée)':'')+haP:'Carte du traitement — parcelles traitées en vert (pas de tracé GPS pour ce traitement)')+'</div><svg viewBox="'+a.toFixed(0)+' '+b.toFixed(0)+' '+w.toFixed(0)+' '+h.toFixed(0)+'" preserveAspectRatio="xMidYMid meet" style="width:100%;aspect-ratio:190/105;max-height:105mm;border:1px solid #555;background:#f4f6f1">'+bg+sw+ln+lb+bar+north+'</svg></div>';}
+ return '<div style="margin-top:6px;page-break-inside:avoid"><div style="font-weight:700;font-size:10px;margin-bottom:2px">'+(L.length?'Carte du traitement — trait foncé : tracé GPS du tracteur · bande verte : zone pulvérisée (canon '+(L[0].W)+' m'+(L[0].sd==='2'?' de chaque côté':L[0].sd==='G'?' à gauche':' à droite')+')'+(anyF?' · bande orange : fermeture de parcelle (non comptée)':'')+haP:'Carte du traitement — parcelles traitées en vert (pas de tracé GPS pour ce traitement)')+'</div><svg viewBox="'+a.toFixed(0)+' '+b.toFixed(0)+' '+w.toFixed(0)+' '+h.toFixed(0)+'" preserveAspectRatio="xMidYMid meet" style="width:100%;aspect-ratio:'+w.toFixed(0)+'/'+h.toFixed(0)+';max-height:175mm;border:1px solid #555;background:#f4f6f1">'+bg+sw+ln+lb+bar+north+'</svg></div>';}
 function bonPrHtml(c,cl,B){B.sort((a,b)=>a.start-b.start);const P=PRESTA;
  const per={};B.forEach(b=>(b.parc||[]).forEach(x=>{if(x.n!=='Hors parcelle')per[x.n]=(per[x.n]||0)+x.ha;}));
  const haT=Math.round(Object.values(per).reduce((a,x)=>a+x,0)*100)/100,vol=B.reduce((a,b)=>a+(b.vol||0),0);
