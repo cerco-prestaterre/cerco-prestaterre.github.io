@@ -416,7 +416,7 @@ let msgT=null;function msg(t,k){const m=$('msg');m.textContent=t;m.className='ms
 /* ---------- Firebase (facultatif) ---------- */
 const FB={ok:false,db:null,m:null};
 const BOSS='kzelela@gayac.mq';
-const APPV=39;try{if(/\/test\//.test(location.pathname))document.addEventListener('DOMContentLoaded',()=>{const b=document.getElementById('tBadge');if(b)b.innerHTML='<span class="tbadge">TEST</span>';});}catch(e){}(async()=>{try{const t=await fetch(location.pathname+'?nc='+Date.now(),{cache:'no-store'}).then(r=>r.text());const m=t.match(/const APPV=(\d+);/);if(m&&+m[1]>APPV&&!sessionStorage.getItem('cerco_upd'+m[1])){sessionStorage.setItem('cerco_upd'+m[1],'1');location.replace(location.pathname+'?v='+m[1]+location.hash);}}catch(e){}})();
+const APPV=40;try{if(/\/test\//.test(location.pathname))document.addEventListener('DOMContentLoaded',()=>{const b=document.getElementById('tBadge');if(b)b.innerHTML='<span class="tbadge">TEST</span>';});}catch(e){}(async()=>{try{const t=await fetch(location.pathname+'?nc='+Date.now(),{cache:'no-store'}).then(r=>r.text());const m=t.match(/const APPV=(\d+);/);if(m&&+m[1]>APPV&&!sessionStorage.getItem('cerco_upd'+m[1])){sessionStorage.setItem('cerco_upd'+m[1],'1');location.replace(location.pathname+'?v='+m[1]+location.hash);}}catch(e){}})();
 async function initFB(){
  const cfg=window.FIREBASE_CONFIG;
  if(!cfg){$('netTxt').textContent='Hors ligne';return;}
@@ -944,22 +944,25 @@ async function printChantier(id){const c=CH[id],cl=CL[c.client]||{};const B=[];t
   if(latest&&cl.id&&((cl.geo||'')===''||cl.parcsSrc==='trace')){const Z=[];B.slice().sort((a,b)=>a.start-b.start).forEach(b=>{const t=b.trk||[];for(let i=0;i<t.length;i+=3)Z.push(t[i],t[i+1],i===0?2:t[i+2]);});if(Z.length>6){const k=Math.ceil(Z.length/3/15000);const Zs=k>1?Z.filter((v,i)=>Math.floor(i/3)%k===0):Z;FB.m.updateDoc(FB.m.doc(FB.db,'clients',cl.id),{zone:{d:B[B.length-1].day||'',trk:Zs,larg:B[0].larg||S.cfg.larg,side:B[0].side||'D'}}).catch(()=>{});}}
   if(c.haFait!==ha)FB.m.updateDoc(FB.m.doc(FB.db,'chantiers',id),{haFait:ha}).catch(()=>{});}catch(e){}
  printDoc('Bon d\'intervention '+(cl.nom||''),bonPrHtml(c,cl,B));}
-function mapSvg(B,c){const L=[];let a=1e12,b=1e12,A=-1e12,Bm=-1e12;
- B.forEach(x=>{const t=x.trk;if(!t||t.length<6)return;L.push({t,W:x.larg||S.cfg.larg||25,sd:x.side||'D'});for(let i=0;i<t.length;i+=3){a=Math.min(a,t[i]);b=Math.min(b,t[i+1]);A=Math.max(A,t[i]);Bm=Math.max(Bm,t[i+1]);}});
- if(!L.length)return '';const W0=L[0].W||25;a-=W0;b-=W0;A+=W0;Bm+=W0;
+function mapSvg(B,c){const L=[];let a=1e12,b=1e12,A=-1e12,Bm=-1e12;const ex=(x,y)=>{if(x<a)a=x;if(x>A)A=x;if(y<b)b=y;if(y>Bm)Bm=y;};
+ /* cadrage sur la zone pulvérisée seulement (pas sur les trajets ni les sauts GPS) */
+ B.forEach(x=>{const t=x.trk;if(!t||t.length<6)return;L.push({t,W:x.larg||S.cfg.larg||25,sd:x.side||'D'});for(let i=3;i<t.length;i+=3){if((t[i+2]===1||t[i+2]===3)&&t[i-1]===t[i+2]&&Math.hypot(t[i]-t[i-3],t[i+1]-t[i-2])<=200){ex(t[i-3],t[i-2]);ex(t[i],t[i+1]);}}});
+ if(L.length&&a>A)L.forEach(({t})=>{for(let i=0;i<t.length;i+=3)ex(t[i],t[i+1]);});
+ const treated=new Set();B.forEach(x=>(x.parc||[]).forEach(p=>{if(p.n&&p.n!=='Hors parcelle'&&p.ha>0)treated.add(p.n);}));
+ if(!L.length&&!(c.geo==='RN'&&treated.size))return '';const W0=L.length?(L[0].W||25):25;if(L.length){a-=W0;b-=W0;A+=W0;Bm+=W0;}
  /* parcelles du client : celles touchées par le tracé (ou toutes si le tracé n'en touche aucune) */
  const polys=[];const addP=(xs,ys,n,k)=>polys.push({xs,ys,n,k});
  if(c.geo==='RN')G.g.forEach(g=>{if(g.k==='prod')addP(g.p.map(q=>q[0]),g.p.map(q=>q[1]),g.n,'rn');});
  const CPb=(c.cparcs&&c.cparcs.length)?c.cparcs:((typeof CL!=='undefined'&&CL[c.client]&&CL[c.client].geo==='CL')?(CL[c.client].parcs||[]):[]);
  (c.geo==='RN'?[]:CPb).forEach(g=>{const xs=[],ys=[];for(let i=0;i<g.p.length;i+=2){xs.push(g.p[i]);ys.push(g.p[i+1]);}addP(xs,ys,g.n,'cl');});
  const hitT=p=>{const x0=Math.min(...p.xs),x1=Math.max(...p.xs),y0=Math.min(...p.ys),y1=Math.max(...p.ys);return x1>=a&&x0<=A&&y1>=b&&y0<=Bm;};
- let show=polys.filter(hitT);if(!show.length&&c.geo!=='RN')show=polys;
+ const isT=p=>p.n&&(treated.has(p.n)||[...treated].some(n=>n.startsWith(p.n)||p.n.startsWith(n)));let show=L.length?polys.filter(hitT):polys.filter(isT);if(!show.length&&c.geo!=='RN')show=polys;
  show.forEach(p=>{a=Math.min(a,...p.xs);A=Math.max(A,...p.xs);b=Math.min(b,...p.ys);Bm=Math.max(Bm,...p.ys);});
  /* cadrage : marge 6 %, proportions du cadre imprimé (190 x 105 mm) */
  let w=A-a,h=Bm-b;const pm=Math.max(w,h)*0.06+10;a-=pm;b-=pm;w+=2*pm;h+=2*pm;const R=190/105;if(w/h<R){const nw=h*R;a-=(nw-w)/2;w=nw;}else{const nh=w/R;b-=(nh-h)/2;h=nh;}A=a+w;Bm=b+h;
  const lw=w/900,fs=w/70;let bg='',lb='';
  show.forEach(p=>{let s='',cx=0,cy=0;for(let i=0;i<p.xs.length;i++){s+=p.xs[i].toFixed(1)+','+p.ys[i].toFixed(1)+' ';cx+=p.xs[i];cy+=p.ys[i];}
-  bg+='<polygon points="'+s+'" fill="'+(p.k==='rn'?'#f6dedc':'#e3eefc')+'" stroke="'+(p.k==='rn'?'#b84a45':'#2f63b8')+'" stroke-width="'+(lw*1.4)+'"/>';
+  bg+='<polygon points="'+s+'" fill="'+(p.k==='rn'?(!L.length&&isT(p)?'rgba(46,160,90,.45)':'#f6dedc'):'#e3eefc')+'" stroke="'+(p.k==='rn'?'#b84a45':'#2f63b8')+'" stroke-width="'+(lw*1.4)+'"/>';
   if(p.n)lb+='<text x="'+(cx/p.xs.length).toFixed(0)+'" y="'+(cy/p.xs.length).toFixed(0)+'" font-size="'+fs.toFixed(1)+'" text-anchor="middle" font-weight="700" fill="'+(p.k==='rn'?'#5a2a27':'#1d3f78')+'" paint-order="stroke" stroke="#fff" stroke-width="'+(fs/5).toFixed(1)+'">'+esc(p.n.replace('Rivière Noire ','RN '))+'</text>';});
  let sw='',ln='',anyF=false;L.forEach(({t,W,sd})=>{const o=sd==='2'?0:(sd==='G'?-1:1)*W/2;let s='',l='',fz='';
   for(let i=3;i<t.length;i+=3){if(t[i+2]===2)continue;const x0=t[i-3],y0=t[i-2],x1=t[i],y1=t[i+1],dx=x1-x0,dy=y1-y0,d=Math.hypot(dx,dy);if(!d||d>200)continue;
@@ -975,7 +978,7 @@ function mapSvg(B,c){const L=[];let a=1e12,b=1e12,A=-1e12,Bm=-1e12;
   '<text x="'+sx.toFixed(1)+'" y="'+(sy+fs*1.3).toFixed(1)+'" font-size="'+(fs*.9).toFixed(1)+'">Échelle ≈ 1/'+num.toLocaleString('fr-FR')+'</text>';
  const nx=A-w*0.04,ny=b+h*0.14,na=h*0.05;const north='<path d="M'+nx.toFixed(1)+' '+(ny-na).toFixed(1)+'L'+(nx+na*.35).toFixed(1)+' '+(ny+na*.4).toFixed(1)+'L'+nx.toFixed(1)+' '+(ny+na*.15).toFixed(1)+'L'+(nx-na*.35).toFixed(1)+' '+(ny+na*.4).toFixed(1)+'Z" fill="#111"/><text x="'+nx.toFixed(1)+'" y="'+(ny-na*1.15).toFixed(1)+'" font-size="'+fs.toFixed(1)+'" text-anchor="middle" font-weight="700">N</text>';
  const haP=show.filter(p=>p.k==='cl').length?' · parcelles du client en bleu':'';
- return '<div style="margin-top:6px;page-break-inside:avoid"><div style="font-weight:700;font-size:10px;margin-bottom:2px">Carte du traitement — trait foncé : tracé GPS du tracteur · bande verte : zone pulvérisée (canon '+(L[0].W)+' m'+(L[0].sd==='2'?' de chaque côté':L[0].sd==='G'?' à gauche':' à droite')+')'+(anyF?' · bande orange : fermeture de parcelle (non comptée)':'')+haP+'</div><svg viewBox="'+a.toFixed(0)+' '+b.toFixed(0)+' '+w.toFixed(0)+' '+h.toFixed(0)+'" preserveAspectRatio="xMidYMid meet" style="width:100%;aspect-ratio:190/105;max-height:105mm;border:1px solid #555;background:#f4f6f1">'+bg+sw+ln+lb+bar+north+'</svg></div>';}
+ return '<div style="margin-top:6px;page-break-inside:avoid"><div style="font-weight:700;font-size:10px;margin-bottom:2px">'+(L.length?'Carte du traitement — trait foncé : tracé GPS du tracteur · bande verte : zone pulvérisée (canon '+(L[0].W)+' m'+(L[0].sd==='2'?' de chaque côté':L[0].sd==='G'?' à gauche':' à droite')+')'+(anyF?' · bande orange : fermeture de parcelle (non comptée)':'')+haP:'Carte du traitement — parcelles traitées en vert (pas de tracé GPS pour ce traitement)')+'</div><svg viewBox="'+a.toFixed(0)+' '+b.toFixed(0)+' '+w.toFixed(0)+' '+h.toFixed(0)+'" preserveAspectRatio="xMidYMid meet" style="width:100%;aspect-ratio:190/105;max-height:105mm;border:1px solid #555;background:#f4f6f1">'+bg+sw+ln+lb+bar+north+'</svg></div>';}
 function bonPrHtml(c,cl,B){B.sort((a,b)=>a.start-b.start);const P=PRESTA;
  const per={};B.forEach(b=>(b.parc||[]).forEach(x=>{if(x.n!=='Hors parcelle')per[x.n]=(per[x.n]||0)+x.ha;}));
  const haT=Math.round(Object.values(per).reduce((a,x)=>a+x,0)*100)/100,vol=B.reduce((a,b)=>a+(b.vol||0),0);
