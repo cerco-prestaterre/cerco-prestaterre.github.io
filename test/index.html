@@ -340,6 +340,25 @@ function build(pts,cfg,cov0){
  }
  return {cov,dist,segs};
 }
+/* surface réellement couverte : cellules de 2 m touchées par la bande du canon, comptées une seule fois */
+function uStamp(st,x0,y0,x1,y1,W,sd,nameFn){let R,ax,ay,bx,by;if(sd==='2'){R=W;ax=x0;ay=y0;bx=x1;by=y1;}else{const dx=x1-x0,dy=y1-y0,L=Math.hypot(dx,dy)||1,o=(sd==='G'?-1:1)*W/2,nx=-dy/L*o,ny=dx/L*o;R=W/2;ax=x0+nx;ay=y0+ny;bx=x1+nx;by=y1+ny;}
+ const C=2,minx=Math.floor((Math.min(ax,bx)-R)/C),maxx=Math.ceil((Math.max(ax,bx)+R)/C),miny=Math.floor((Math.min(ay,by)-R)/C),maxy=Math.ceil((Math.max(ay,by)+R)/C),dx=bx-ax,dy=by-ay,L2=dx*dx+dy*dy,R2=R*R;
+ for(let cy=miny;cy<=maxy;cy++)for(let cx=minx;cx<=maxx;cx++){const k=(cx+500000)*1000000+(cy+500000);if(st.m.has(k))continue;const px=cx*C-ax,py=cy*C-ay;let t=L2?(px*dx+py*dy)/L2:0;t=t<0?0:t>1?1:t;const ex=px-t*dx,ey=py-t*dy;
+  if(ex*ex+ey*ey<=R2){st.m.set(k,1);const n=nameFn(cx*C,cy*C);st.per[n]=(st.per[n]||0)+C*C/1e4;}}}
+function uHa(per){let h=0;for(const k in per)if(k!=='Hors parcelle')h+=per[k];return h;}
+const UC={};
+function uNameDrv(x,y){if(S.cp)return cpAt(x,y)||'Hors parcelle';if(S.noGeo||(S.free&&!S.chId))return 'Surface tracée';const i=parcAt(x,y);return i?NAMES[i-1]:(outRN(x,y)?'Surface tracée':'Hors parcelle');}
+function uStats(c){const key=c.id||c.start;let st=UC[key];if(!st||st.start!==c.start||st.i>S.pts.length)st=UC[key]={start:c.start,i:0,prev:null,m:new Map(),per:{},d:0};
+ const P=S.pts;let i=st.i;for(;i<P.length;i++){const p=P[i];if(p[0]<c.start)continue;if(c.end&&p[0]>c.end)break;if(p[4]>S.cfg.acc)continue;const prev=st.prev;
+  if(prev&&!p[5]){const dd=Math.hypot(p[1]-prev[1],p[2]-prev[2]),dt=(p[0]-prev[0])/1000;if(dt>0&&dd/dt<=MAXV&&dt<120&&p[3]===1&&prev[3]===1){st.d+=dd;uStamp(st,prev[1],prev[2],p[1],p[2],S.cfg.larg,S.cfg.side,uNameDrv);}}
+  st.prev=p;}
+ st.i=i;st.ha=uHa(st.per);return st;}
+/* bureau : surface couverte d'un traitement, toutes cuves ensemble */
+function uChantier(B,c){if(!B.length||B.some(b=>!b.trk||b.trk.length<6))return null;const CPb=(c.cparcs&&c.cparcs.length)?c.cparcs:((typeof CL!=='undefined'&&CL[c.client]&&CL[c.client].geo==='CL')?(CL[c.client].parcs||[]):[]);
+ const inP=(x,y)=>{for(const g of CPb){const b=g.b;if(b&&(x<b[0]||x>b[2]||y<b[1]||y>b[3]))continue;const p=g.p,n=p.length/2;let ins=false;for(let i=0,j=n-1;i<n;j=i++){const xi=p[2*i],yi=p[2*i+1],xj=p[2*j],yj=p[2*j+1];if(((yi>y)!==(yj>y))&&(x<(xj-xi)*(y-yi)/(yj-yi)+xi))ins=!ins;}if(ins)return g.n;}return '';};
+ const nameFn=c.geo==='RN'?((x,y)=>{const i=parcAt(x,y);return i?NAMES[i-1]:(outRN(x,y)?'Surface tracée':'Hors parcelle');}):CPb.length?((x,y)=>inP(x,y)||'Hors parcelle'):(()=>'Surface tracée');
+ const st={m:new Map(),per:{}};B.forEach(b=>{const t=b.trk,W=b.larg||25,sd=b.side||'D';for(let i=3;i<t.length;i+=3){if(t[i+2]!==1||t[i-1]!==1)continue;const d=Math.hypot(t[i]-t[i-3],t[i+1]-t[i-2]);if(!d||d>200)continue;uStamp(st,t[i-3],t[i-2],t[i],t[i+1],W,sd,nameFn);}});
+ return st.per;}
 function sprayedHa(pts,cfg,t0,t1){
  let prev=null,d=0;
  for(const p of pts){if(p[0]<t0||(t1&&p[0]>t1))continue;if(p[4]>cfg.acc)continue;
@@ -416,7 +435,7 @@ let msgT=null;function msg(t,k){const m=$('msg');m.textContent=t;m.className='ms
 /* ---------- Firebase (facultatif) ---------- */
 const FB={ok:false,db:null,m:null};
 const BOSS='kzelela@gayac.mq';
-const APPV=41;try{if(/\/test\//.test(location.pathname))document.addEventListener('DOMContentLoaded',()=>{const b=document.getElementById('tBadge');if(b)b.innerHTML='<span class="tbadge">TEST</span>';});}catch(e){}(async()=>{try{const t=await fetch(location.pathname+'?nc='+Date.now(),{cache:'no-store'}).then(r=>r.text());const m=t.match(/const APPV=(\d+);/);if(m&&+m[1]>APPV&&!sessionStorage.getItem('cerco_upd'+m[1])){sessionStorage.setItem('cerco_upd'+m[1],'1');location.replace(location.pathname+'?v='+m[1]+location.hash);}}catch(e){}})();
+const APPV=42;try{if(/\/test\//.test(location.pathname))document.addEventListener('DOMContentLoaded',()=>{const b=document.getElementById('tBadge');if(b)b.innerHTML='<span class="tbadge">TEST</span>';});}catch(e){}(async()=>{try{const t=await fetch(location.pathname+'?nc='+Date.now(),{cache:'no-store'}).then(r=>r.text());const m=t.match(/const APPV=(\d+);/);if(m&&+m[1]>APPV&&!sessionStorage.getItem('cerco_upd'+m[1])){sessionStorage.setItem('cerco_upd'+m[1],'1');location.replace(location.pathname+'?v='+m[1]+location.hash);}}catch(e){}})();
 async function initFB(){
  const cfg=window.FIREBASE_CONFIG;
  if(!cfg){$('netTxt').textContent='Hors ligne';return;}
@@ -464,7 +483,7 @@ const M1=new MapView($('map'));M1.followBtn=$('follow');M1.larg=S.cfg.larg;M1.zo
 let built=build(S.pts,S.cfg);M1.setCov(built.cov);M1.pts=S.pts;
 let lastPos=null,lastParc=0,alerted={},wake=null;
 function cur(){return S.cur}
-function cuveStats(c){const r=sprayedHa(S.pts,S.cfg,c.start,c.end);return r;}
+function cuveStats(c){const st=uStats(c);return {m:st.d,ha:st.ha};}
 function renderChauf(){
  const c=cur();
  $('noCuve').classList.toggle('hide',!!c);$('pauseBox').classList.toggle('hide',!(c&&S.paused));$('cuveBox').classList.toggle('hide',!c);$('cuveBtns').classList.toggle('hide',!c);
@@ -611,9 +630,7 @@ function purgeCuve(c){if(!FB.ok)return;const m=FB.m,db=FB.db,ids=(S.ptIds||[]).s
  try{ids.forEach(id=>m.deleteDoc(m.doc(db,'jours',S.day,'pts',id)).catch(()=>{}));m.deleteDoc(m.doc(db,'jours',S.day,'cuves',WID()+'_'+c.id)).catch(()=>{});
   m.setDoc(m.doc(db,'live',WID()),{who:S.who||'',t:Date.now(),etat:'entre deux cuves',on:0,day:S.day,uid:FB.uid,x:null,y:null,acc:null,parc:'',cuve:null}).catch(()=>{});}catch(e){}}
 function trkOf(c){const o=[];let lx=null,ly=null,lo=-1;for(const p of S.pts){if(p[0]<c.start||p[0]>c.end||p[4]>S.cfg.acc)continue;const on=p[3]===2?3:(p[3]?1:0);if(p[5]||lx===null||on!==lo||Math.hypot(p[1]-lx,p[2]-ly)>=6){o.push(Math.round(p[1]),Math.round(p[2]),p[5]?2:on);lx=p[1];ly=p[2];lo=on;}}return o;}
-function makeBon(c){const per={};let prev=null;
- for(const p of S.pts){if(p[0]<c.start||p[0]>c.end)continue;if(p[4]>S.cfg.acc){continue;}
-  if(prev&&!p[5]&&p[3]===1&&prev[3]===1){const d=Math.hypot(p[1]-prev[1],p[2]-prev[2]),dt=(p[0]-prev[0])/1000;if(dt>0&&d/dt<=MAXV&&dt<120){const i=S.cp?0:parcAt((p[1]+prev[1])/2,(p[2]+prev[2])/2);const k=S.cp?(cpAt((p[1]+prev[1])/2,(p[2]+prev[2])/2)||'Hors parcelle'):(i&&!S.noGeo?NAMES[i-1]:((S.noGeo||S.free||outRN((p[1]+prev[1])/2,(p[2]+prev[2])/2))?'Surface tracée':'Hors parcelle'));per[k]=(per[k]||0)+d*SW(S.cfg)/1e4;}}prev=p;}
+function makeBon(c){const per=Object.assign({},uStats(c).per);
  const parc=Object.entries(per).filter(x=>x[1]>=0.05&&x[0]!=='Hors parcelle').sort((a,b)=>b[1]-a[1]).map(([n,ha])=>Object.assign({n,ha:Math.round(ha*100)/100},S.cp?{s:Math.round(S.cp.filter(g=>g.n===n).reduce((a,g)=>a+g.ha,0)*100)/100}:{}));
  return {day:S.day,who:S.who||'',n:c.n,vol:c.vol,start:c.start,end:c.end,ha:Math.round((c.ha||0)*100)/100,obj:Math.round(c.obj*100)/100,dose:S.cfg.dose,prep:c.prep||[],eau:c.eau||null,client:c.client||'',donneur:c.donneur||'',note:c.note||'',wx:c.wx||null,bt:c.bt||0,chId:c.chId||'',parc,ecart:c.obj?Math.round((c.ha-c.obj)/c.obj*100):0,presta:S.presta||'',trk:trkOf(c),larg:S.cfg.larg,side:S.cfg.side};}
 function esc(s){return String(s==null?'':s).replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;');}
@@ -939,6 +956,7 @@ function demandeHtml(c,cl){const tb=(c.surface||0)*(c.bouillie||50);
  '<div class="sm" style="margin-top:4px">À retourner signée par mail au prestataire. Sans demande signée, aucune intervention.</div></div>';}
 async function printChantier(id){const c=CH[id],cl=CL[c.client]||{};const B=[];try{const q=await FB.m.getDocs(FB.m.collection(FB.db,'chantiers',id,'bons'));q.forEach(d=>B.push(d.data()));}catch(e){msg('Lecture des bons impossible : '+(e.code||e.message),'w');return;}
  if(!B.length){msg('Aucune cuve enregistrée pour ce traitement.','w');return;}
+ {B.forEach(b=>{const u=uChantier([b],c);if(u)b.ha=Math.round(uHa(u)*100)/100;});const U=uChantier(B,c);if(U){const L=Object.entries(U).filter(x=>x[1]>=0.05&&x[0]!=='Hors parcelle').map(([n,ha])=>({n,ha:Math.round(ha*100)/100}));B.forEach((b,i)=>{b.parcCuve=b.parc;b.parc=i===0?L:[];});}}
  try{const P={};B.forEach(b=>(b.parc||[]).forEach(x=>{if(x.n!=='Hors parcelle')P[x.n]=(P[x.n]||0)+x.ha;}));const ha=Math.round(Object.values(P).reduce((a,x)=>a+x,0)*100)/100;
   const latest=!Object.values(CH).some(x=>x.client===c.client&&(x.t||0)>(c.t||0));
   if(latest&&cl.id&&((cl.geo||'')===''||cl.parcsSrc==='trace')){const Z=[];B.slice().sort((a,b)=>a.start-b.start).forEach(b=>{const t=b.trk||[];for(let i=0;i<t.length;i+=3)Z.push(t[i],t[i+1],i===0?2:t[i+2]);});if(Z.length>6){const k=Math.ceil(Z.length/3/15000);const Zs=k>1?Z.filter((v,i)=>Math.floor(i/3)%k===0):Z;FB.m.updateDoc(FB.m.doc(FB.db,'clients',cl.id),{zone:{d:B[B.length-1].day||'',trk:Zs,larg:B[0].larg||S.cfg.larg,side:B[0].side||'D'}}).catch(()=>{});}}
