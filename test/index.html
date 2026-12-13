@@ -1110,7 +1110,7 @@ function renderChProd(){$('chProd').innerHTML=chDraft.map((x,i)=>'<div class="ce
  $('chProd').querySelectorAll('[data-k]').forEach(e=>{if(e.dataset.k!=='nom')e.addEventListener('input',chkProd);});if($('chBou'))$('chBou').oninput=chkProd;try{chkProd();}catch(_){}}
 $('ecBtn').onclick=async()=>{if(!FB.ok)return;const m=FB.m,db=FB.db,L=[];$('ecL').textContent='Calcul…';for(let i=0;i<30;i++){const d=dayOf(Date.now()-i*864e5);try{const q=await m.getDocs(m.collection(db,'jours',d,'bons'));q.forEach(x=>L.push(x.data()));}catch(e){}}
  const R=L.filter(b=>b.obj>0).map(b=>{const c=CH[b.chId]||null,cl=c?(CL[c.client]||{}):{};const W=(c&&c.largCorr)||cl.larg||(c&&c.larg)||b.larg||S.cfg.larg||20;let ha=b.ha||0,rc=false;const t=b.trk||[];
-  if(t.length>=6){try{const U=uChantier([b],Object.assign({geo:'',client:''},c||{},{largCorr:W}));if(U){ha=Object.values(U).reduce((a,v)=>a+v,0);rc=true;}}catch(e){}}
+  if(t.length>=6){try{const U=uChantier([b],Object.assign({geo:'',client:''},c||{},{largCorr:W}));if(U){ha=uHa(U);rc=true;}}catch(e){}}
   let gaps=0;for(let i=3;i<t.length;i+=3){if(t[i+2]===1&&t[i-1]===1){const dd=Math.hypot(t[i]-t[i-3],t[i+1]-t[i-2]);if(dd>60)gaps++;}}const np=t.length/3,dur=b.end&&b.start?(b.end-b.start)/1000:0,iv=np?dur/np:0;const gps=!t.length?'pas de tracé':(iv>15||gaps>3)?'incomplet ('+Math.round(iv)+' s/point'+(gaps?', '+gaps+' trous':'')+')':'ok';
   return {b,cl:c?(c.clientNom||''):(b.client||'sans client'),W,ha,rc,e:(ha-b.obj)/b.obj,gps,gok:gps==='ok'};}).sort((a,b)=>(b.b.start||0)-(a.b.start||0));
  if(!R.length){$('ecL').textContent='Aucune cuve sur 30 jours.';return;}
